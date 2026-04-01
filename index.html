@@ -84,7 +84,36 @@
             padding: 18px 32px;
             display: flex;
             align-items: center;
+            justify-content: space-between;
             gap: 14px;
+        }
+
+        .hdr-main {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .lang-switcher {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+            flex-shrink: 0;
+        }
+
+        .lang-switcher label {
+            font-size: .72rem;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: var(--dim);
+        }
+
+        .lang-switcher select {
+            width: auto;
+            min-width: 84px;
+            background: var(--surface2);
         }
 
         .hdr-flag {
@@ -318,6 +347,7 @@
             font-family: inherit;
             outline: none;
             transition: border-color .14s;
+            appearance: textfield;
             -moz-appearance: textfield;
         }
 
@@ -495,6 +525,15 @@
                 grid-template-columns: 1fr;
             }
 
+            .hdr {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .lang-switcher {
+                margin-left: 0;
+            }
+
             .sidebar {
                 max-height: none;
                 position: static;
@@ -516,39 +555,50 @@
     <!-- Loading overlay -->
     <div id="loading">
         <div class="spin"></div>
-        <p>Chargement des données…</p>
+        <p id="loading-text">Chargement des données…</p>
     </div>
 
     <!-- Header -->
     <header class="hdr">
-        <div class="hdr-flag">🇧🇪</div>
-        <div>
-            <h1>Simulateur de réforme des pensions belges — 2025</h1>
-            <p>Explorez l'impact budgétaire de modifications sur les 2,6 millions de pensionnés</p>
+        <div class="hdr-main">
+            <div class="hdr-flag">🇧🇪</div>
+            <div>
+                <h1 id="site-title">Simulateur de réforme des pensions belges — 2025</h1>
+                <p id="site-subtitle">Explorez l'impact budgétaire de modifications sur les 2,6 millions de pensionnés
+                </p>
+            </div>
+        </div>
+        <div class="lang-switcher">
+            <label for="lang-select" id="lang-label">Langue</label>
+            <select id="lang-select" onchange="setLanguage(this.value)">
+                <option value="fr">FR</option>
+                <option value="nl">NL</option>
+                <option value="en">EN</option>
+            </select>
         </div>
     </header>
 
     <!-- Stats bar -->
     <div class="statsbar">
         <div class="si">
-            <div class="si-lbl">Pensionnés</div>
+            <div class="si-lbl" id="st-cnt-label">Pensionnés</div>
             <div class="si-val" id="st-cnt">—</div>
-            <div class="si-sub">données 2025</div>
+            <div class="si-sub" id="st-cnt-sub">données 2025</div>
         </div>
         <div class="si c-blue">
-            <div class="si-lbl">Budget original</div>
+            <div class="si-lbl" id="st-orig-label">Budget original</div>
             <div class="si-val" id="st-orig">—</div>
-            <div class="si-sub">annuel</div>
+            <div class="si-sub" id="st-orig-sub">annuel</div>
         </div>
         <div class="si c-amber">
-            <div class="si-lbl">Budget modifié</div>
+            <div class="si-lbl" id="st-mod-label">Budget modifié</div>
             <div class="si-val" id="st-mod">—</div>
-            <div class="si-sub">annuel</div>
+            <div class="si-sub" id="st-mod-sub">annuel</div>
         </div>
         <div class="si c-green">
-            <div class="si-lbl">Économie brute</div>
+            <div class="si-lbl" id="st-sav-label">Économie brute</div>
             <div class="si-val" id="st-sav">—</div>
-            <div class="si-sub">annuelle</div>
+            <div class="si-sub" id="st-sav-sub">annuelle</div>
         </div>
     </div>
 
@@ -561,25 +611,25 @@
             <!-- Rules section -->
             <div class="sec">
                 <div class="sec-title">
-                    <span>Règles de modification</span>
+                    <span id="rules-title">Règles de modification</span>
                     <span class="badge-count" id="rule-cnt">0 règle</span>
                 </div>
                 <div class="rules-list" id="rules-list">
-                    <div class="empty-msg">Aucune règle — ajoutez-en une ci-dessous</div>
+                    <div class="empty-msg" id="rules-empty">Aucune règle — ajoutez-en une ci-dessous</div>
                 </div>
-                <button class="btn-add" onclick="addRule()">＋ Ajouter une règle</button>
+                <button class="btn-add" id="btn-add-rule" onclick="addRule()">＋ Ajouter une règle</button>
             </div>
 
             <!-- Tax slider -->
             <div class="sec">
-                <div class="sec-title">Retours indirects vers l'État</div>
+                <div class="sec-title" id="returns-title">Retours indirects vers l'État</div>
                 <div class="slrow">
-                    <span>Part des retours indirects</span>
+                    <span id="returns-label">Part des retours indirects</span>
                     <span class="sltag" id="tax-disp">30 %</span>
                 </div>
                 <input type="range" id="tax-slider" min="0" max="50" step="1" value="30"
                     oninput="setTax(+this.value)" />
-                <p class="slhint">
+                <p class="slhint" id="returns-hint">
                     Sur chaque euro de pension verse, une partie revient indirectement a l'Etat
                     (IPP, cotisations sociales, TVA sur la consommation, etc.). Une baisse des
                     pensions reduit aussi ces retours.
@@ -588,22 +638,22 @@
 
             <!-- Savings breakdown -->
             <div class="sec">
-                <div class="sec-title">Bilan budgétaire annuel</div>
+                <div class="sec-title" id="summary-title">Bilan budgétaire annuel</div>
                 <div class="sav-grid">
                     <div class="sav-card">
-                        <div class="sav-lbl">Économie brute</div>
+                        <div class="sav-lbl" id="sav-gross-label">Économie brute</div>
                         <div class="sav-val c-green" id="sav-gross">—</div>
-                        <div class="sav-sub">Dépenses réduites</div>
+                        <div class="sav-sub" id="sav-gross-sub">Dépenses réduites</div>
                     </div>
                     <div class="sav-card">
-                        <div class="sav-lbl">Perte de retours indirects</div>
+                        <div class="sav-lbl" id="sav-tax-label">Perte de retours indirects</div>
                         <div class="sav-val c-red" id="sav-tax">—</div>
-                        <div class="sav-sub">IPP/cotisations/TVA non percus</div>
+                        <div class="sav-sub" id="sav-tax-sub">IPP/cotisations/TVA non percus</div>
                     </div>
                     <div class="sav-card full">
-                        <div class="sav-lbl">Économie nette</div>
+                        <div class="sav-lbl" id="sav-net-label">Économie nette</div>
                         <div class="sav-val c-purple" id="sav-net">—</div>
-                        <div class="sav-sub">Brute − perte fiscale</div>
+                        <div class="sav-sub" id="sav-net-sub">Brute − perte fiscale</div>
                     </div>
                 </div>
             </div>
@@ -613,18 +663,19 @@
         <!-- Chart -->
         <section class="chart-area">
             <div class="chart-hdr">
-                <h2>Distribution des pensions mensuelles (€/mois)</h2>
-                <p>Nombre de pensionnés par tranche de 100 € · Les règles sont appliquées séquentiellement</p>
+                <h2 id="chart1-title">Distribution des pensions mensuelles (€/mois)</h2>
+                <p id="chart1-subtitle">Nombre de pensionnés par tranche de 100 € · Les règles sont appliquées
+                    séquentiellement</p>
             </div>
             <div class="chart-box">
                 <div class="legend">
                     <div class="legend-item">
                         <div class="legend-line" style="background:rgba(88,166,255,.9)"></div>
-                        <span>Distribution originale</span>
+                        <span id="legend-hist-orig">Distribution originale</span>
                     </div>
                     <div class="legend-item">
                         <div class="legend-line" style="background:rgba(227,179,65,.9)"></div>
-                        <span>Distribution modifiée</span>
+                        <span id="legend-hist-mod">Distribution modifiée</span>
                     </div>
                 </div>
                 <div class="chart-wrap">
@@ -635,11 +686,11 @@
                 <div class="legend">
                     <div class="legend-item">
                         <div class="legend-line" style="background:rgba(88,166,255,.9)"></div>
-                        <span>CDF budget original</span>
+                        <span id="legend-cum-orig">Cumul budget original</span>
                     </div>
                     <div class="legend-item">
                         <div class="legend-line" style="background:rgba(227,179,65,.9)"></div>
-                        <span>CDF budget modifié</span>
+                        <span id="legend-cum-mod">Cumul budget modifié</span>
                     </div>
                 </div>
                 <div class="chart-wrap">
@@ -657,6 +708,294 @@
         const BIN = 100;
         const MAXP = 8600;
         const NB = MAXP / BIN;  // 86 bins
+        const STORAGE_LANG_KEY = 'pensions-site-lang';
+
+        const TRANSLATIONS = {
+            fr: {
+                pageTitle: 'Simulateur - Pensions belges 2025',
+                loading: 'Chargement des données…',
+                langLabel: 'Langue',
+                siteTitle: 'Simulateur de réforme des pensions belges - 2025',
+                siteSubtitle: 'Explorez l\'impact budgétaire de modifications sur les 2,6 millions de pensionnés',
+                stCntLabel: 'Pensionnés',
+                stCntSub: 'données 2025',
+                stOrigLabel: 'Budget original',
+                stOrigSub: 'annuel',
+                stModLabel: 'Budget modifié',
+                stModSub: 'annuel',
+                stSavLabel: 'Économie brute',
+                stSavSub: 'annuelle',
+                rulesTitle: 'Règles de modification',
+                rulesEmpty: 'Aucune règle - ajoutez-en une ci-dessous',
+                addRule: '+ Ajouter une règle',
+                returnsTitle: 'Retours indirects vers l\'État',
+                returnsLabel: 'Part des retours indirects',
+                returnsHint: 'Sur chaque euro de pension versé, une partie revient indirectement à l\'État (IPP, cotisations sociales, TVA sur la consommation, etc.). Une baisse des pensions réduit aussi ces retours.',
+                summaryTitle: 'Bilan budgétaire annuel',
+                savGrossLabel: 'Économie brute',
+                savGrossSub: 'Dépenses réduites',
+                savTaxLabel: 'Perte de retours indirects',
+                savTaxSub: 'IPP/cotisations/TVA non perçus',
+                savNetLabel: 'Économie nette',
+                savNetSub: 'Brute - perte de retours',
+                chart1Title: 'Distribution des pensions mensuelles (EUR/mois)',
+                chart1Subtitle: 'Nombre de pensionnés par tranche de 100 EUR - Les règles sont appliquées séquentiellement',
+                legendHistOrig: 'Distribution originale',
+                legendHistMod: 'Distribution modifiée',
+                legendCumOrig: 'Cumul budget original',
+                legendCumMod: 'Cumul budget modifié',
+                errorLoad: 'Erreur : impossible de charger',
+                errorServe: 'Assurez-vous de servir via HTTP (pas file://)',
+                tooltipHistRange: (x) => `${x} EUR - ${x + BIN} EUR`,
+                tooltipCumRange: (x) => `<= ${x + BIN} EUR`,
+                tooltipHistLabel: (label, value) => ` ${label} : ${fmtN(value)} pensionnés`,
+                tooltipCumLabel: (label, value) => ` ${label} : ${fmt(value)}`,
+                chartHistDatasetOrig: 'Original',
+                chartHistDatasetMod: 'Modifié',
+                chartCumDatasetOrig: 'Cumul original',
+                chartCumDatasetMod: 'Cumul modifié',
+                axisPension: 'Pension mensuelle (EUR/mois)',
+                axisCount: 'Nombre de pensionnés',
+                axisBudgetCum: 'Budget cumulé (EUR/an)',
+                ruleCount: (n) => n === 0 ? '0 règle' : `${n} règle${n > 1 ? 's' : ''}`,
+                ruleDeleteTitle: 'Supprimer la règle',
+                ruleTypeLabel: 'Type de règle',
+                ruleTypeProp: 'Diminution proportionnelle (%)',
+                ruleTypeFixe: 'Diminution fixe (EUR)',
+                ruleTypeCap: 'Plafonnement (EUR max)',
+                ruleThresholdLabel: 'Seuil min. (EUR/mois)',
+                badgeFixe: 'Fixe',
+                badgeProp: 'Proportionnel',
+                badgeCap: 'Plafond',
+                v1Prop: 'Réduction (%)',
+                v1Fixe: 'Montant fixe (EUR)',
+                v1Cap: 'Pension max (EUR)'
+            },
+            nl: {
+                pageTitle: 'Simulator - Belgische pensioenen 2025',
+                loading: 'Gegevens laden…',
+                langLabel: 'Taal',
+                siteTitle: 'Simulator voor hervorming van Belgische pensioenen - 2025',
+                siteSubtitle: 'Verken de budgettaire impact van ingrepen op 2,6 miljoen gepensioneerden',
+                stCntLabel: 'Gepensioneerden',
+                stCntSub: 'gegevens 2025',
+                stOrigLabel: 'Origineel budget',
+                stOrigSub: 'jaarlijks',
+                stModLabel: 'Aangepast budget',
+                stModSub: 'jaarlijks',
+                stSavLabel: 'Brutobesparing',
+                stSavSub: 'jaarlijks',
+                rulesTitle: 'Aanpassingsregels',
+                rulesEmpty: 'Geen regels - voeg hieronder een regel toe',
+                addRule: '+ Regel toevoegen',
+                returnsTitle: 'Indirecte terugvloei naar de Staat',
+                returnsLabel: 'Aandeel indirecte terugvloei',
+                returnsHint: 'Van elke uitbetaalde euro pensioen vloeit een deel indirect terug naar de Staat (personenbelasting, sociale bijdragen, btw op consumptie, enz.). Een pensioenverlaging vermindert ook die terugvloei.',
+                summaryTitle: 'Jaarlijks begrotingsoverzicht',
+                savGrossLabel: 'Brutobesparing',
+                savGrossSub: 'Lagere uitgaven',
+                savTaxLabel: 'Verlies aan indirecte terugvloei',
+                savTaxSub: 'PB/bijdragen/btw niet ontvangen',
+                savNetLabel: 'Nettobesparing',
+                savNetSub: 'Bruto - verlies aan terugvloei',
+                chart1Title: 'Verdeling van maandelijkse pensioenen (EUR/maand)',
+                chart1Subtitle: 'Aantal gepensioneerden per schijf van 100 EUR - Regels worden sequentieel toegepast',
+                legendHistOrig: 'Originele verdeling',
+                legendHistMod: 'Aangepaste verdeling',
+                legendCumOrig: 'Cumul origineel budget',
+                legendCumMod: 'Cumul aangepast budget',
+                errorLoad: 'Fout: laden onmogelijk',
+                errorServe: 'Gebruik een HTTP-server (niet file://)',
+                tooltipHistRange: (x) => `${x} EUR - ${x + BIN} EUR`,
+                tooltipCumRange: (x) => `<= ${x + BIN} EUR`,
+                tooltipHistLabel: (label, value) => ` ${label} : ${fmtN(value)} gepensioneerden`,
+                tooltipCumLabel: (label, value) => ` ${label} : ${fmt(value)}`,
+                chartHistDatasetOrig: 'Origineel',
+                chartHistDatasetMod: 'Aangepast',
+                chartCumDatasetOrig: 'Cumul origineel',
+                chartCumDatasetMod: 'Cumul aangepast',
+                axisPension: 'Maandelijks pensioen (EUR/maand)',
+                axisCount: 'Aantal gepensioneerden',
+                axisBudgetCum: 'Cumul budget (EUR/jaar)',
+                ruleCount: (n) => n === 0 ? '0 regels' : `${n} regel${n > 1 ? 's' : ''}`,
+                ruleDeleteTitle: 'Regel verwijderen',
+                ruleTypeLabel: 'Type regel',
+                ruleTypeProp: 'Proportionele vermindering (%)',
+                ruleTypeFixe: 'Vaste vermindering (EUR)',
+                ruleTypeCap: 'Plafond (EUR max)',
+                ruleThresholdLabel: 'Minimumdrempel (EUR/maand)',
+                badgeFixe: 'Vast',
+                badgeProp: 'Proportioneel',
+                badgeCap: 'Plafond',
+                v1Prop: 'Vermindering (%)',
+                v1Fixe: 'Vast bedrag (EUR)',
+                v1Cap: 'Max. pensioen (EUR)'
+            },
+            en: {
+                pageTitle: 'Simulator - Belgian pensions 2025',
+                loading: 'Loading data…',
+                langLabel: 'Language',
+                siteTitle: 'Belgian pension reform simulator - 2025',
+                siteSubtitle: 'Explore the budget impact of changes applied to 2.6 million pensioners',
+                stCntLabel: 'Pensioners',
+                stCntSub: '2025 data',
+                stOrigLabel: 'Original budget',
+                stOrigSub: 'annual',
+                stModLabel: 'Modified budget',
+                stModSub: 'annual',
+                stSavLabel: 'Gross savings',
+                stSavSub: 'annual',
+                rulesTitle: 'Modification rules',
+                rulesEmpty: 'No rules yet - add one below',
+                addRule: '+ Add a rule',
+                returnsTitle: 'Indirect returns to the State',
+                returnsLabel: 'Share of indirect returns',
+                returnsHint: 'For each euro of pension paid out, part of it flows back indirectly to the State (income tax, social contributions, VAT on consumption, etc.). Lower pensions also reduce those returns.',
+                summaryTitle: 'Annual budget summary',
+                savGrossLabel: 'Gross savings',
+                savGrossSub: 'Lower expenditure',
+                savTaxLabel: 'Lost indirect returns',
+                savTaxSub: 'Income tax/contributions/VAT not collected',
+                savNetLabel: 'Net savings',
+                savNetSub: 'Gross - lost returns',
+                chart1Title: 'Distribution of monthly pensions (EUR/month)',
+                chart1Subtitle: 'Number of pensioners per EUR 100 band - Rules are applied sequentially',
+                legendHistOrig: 'Original distribution',
+                legendHistMod: 'Modified distribution',
+                legendCumOrig: 'Original budget cumulative',
+                legendCumMod: 'Modified budget cumulative',
+                errorLoad: 'Error: unable to load',
+                errorServe: 'Serve the files over HTTP (not file://)',
+                tooltipHistRange: (x) => `${x} EUR - ${x + BIN} EUR`,
+                tooltipCumRange: (x) => `<= ${x + BIN} EUR`,
+                tooltipHistLabel: (label, value) => ` ${label}: ${fmtN(value)} pensioners`,
+                tooltipCumLabel: (label, value) => ` ${label}: ${fmt(value)}`,
+                chartHistDatasetOrig: 'Original',
+                chartHistDatasetMod: 'Modified',
+                chartCumDatasetOrig: 'Original cumulative',
+                chartCumDatasetMod: 'Modified cumulative',
+                axisPension: 'Monthly pension (EUR/month)',
+                axisCount: 'Number of pensioners',
+                axisBudgetCum: 'Cumulative budget (EUR/year)',
+                ruleCount: (n) => n === 1 ? '1 rule' : `${n} rules`,
+                ruleDeleteTitle: 'Delete rule',
+                ruleTypeLabel: 'Rule type',
+                ruleTypeProp: 'Proportional cut (%)',
+                ruleTypeFixe: 'Fixed cut (EUR)',
+                ruleTypeCap: 'Cap (EUR max)',
+                ruleThresholdLabel: 'Minimum threshold (EUR/month)',
+                badgeFixe: 'Fixed',
+                badgeProp: 'Proportional',
+                badgeCap: 'Cap',
+                v1Prop: 'Cut (%)',
+                v1Fixe: 'Fixed amount (EUR)',
+                v1Cap: 'Max pension (EUR)'
+            }
+        };
+
+        const NUMBER_LOCALES = {
+            fr: 'fr-BE',
+            nl: 'nl-BE',
+            en: 'en-GB'
+        };
+
+        function detectLanguage() {
+            const saved = localStorage.getItem(STORAGE_LANG_KEY);
+            if (saved && TRANSLATIONS[saved]) return saved;
+            const browserLanguages = navigator.languages || [navigator.language || 'en'];
+            for (const lang of browserLanguages) {
+                const base = String(lang).toLowerCase().slice(0, 2);
+                if (TRANSLATIONS[base]) return base;
+            }
+            return 'en';
+        }
+
+        let currentLanguage = detectLanguage();
+
+        function t(key) {
+            return TRANSLATIONS[currentLanguage][key] ?? TRANSLATIONS.en[key] ?? key;
+        }
+
+        function getNumberLocale() {
+            return NUMBER_LOCALES[currentLanguage] || 'en-GB';
+        }
+
+        function setText(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value;
+        }
+
+        function getLoadErrorHtml() {
+            return `<p style="color:var(--red);text-align:center">${t('errorLoad')}<br><code>pensions_2025_light.csv</code><br><small>${t('errorServe')}</small></p>`;
+        }
+
+        function getBadges() {
+            return {
+                fixe: ['rbadge-fixe', t('badgeFixe')],
+                prop: ['rbadge-prop', t('badgeProp')],
+                cap: ['rbadge-cap', t('badgeCap')],
+            };
+        }
+
+        function getV1Labels() {
+            return {
+                prop: [t('v1Prop'), 0.5, 50],
+                fixe: [t('v1Fixe'), 50, 8000],
+                cap: [t('v1Cap'), 50, 8200],
+            };
+        }
+
+        function applyTranslations() {
+            document.documentElement.lang = currentLanguage;
+            document.title = t('pageTitle');
+            document.getElementById('lang-select').value = currentLanguage;
+
+            setText('loading-text', t('loading'));
+            setText('lang-label', t('langLabel'));
+            setText('site-title', t('siteTitle'));
+            setText('site-subtitle', t('siteSubtitle'));
+            setText('st-cnt-label', t('stCntLabel'));
+            setText('st-cnt-sub', t('stCntSub'));
+            setText('st-orig-label', t('stOrigLabel'));
+            setText('st-orig-sub', t('stOrigSub'));
+            setText('st-mod-label', t('stModLabel'));
+            setText('st-mod-sub', t('stModSub'));
+            setText('st-sav-label', t('stSavLabel'));
+            setText('st-sav-sub', t('stSavSub'));
+            setText('rules-title', t('rulesTitle'));
+            setText('btn-add-rule', t('addRule'));
+            setText('returns-title', t('returnsTitle'));
+            setText('returns-label', t('returnsLabel'));
+            setText('returns-hint', t('returnsHint'));
+            setText('summary-title', t('summaryTitle'));
+            setText('sav-gross-label', t('savGrossLabel'));
+            setText('sav-gross-sub', t('savGrossSub'));
+            setText('sav-tax-label', t('savTaxLabel'));
+            setText('sav-tax-sub', t('savTaxSub'));
+            setText('sav-net-label', t('savNetLabel'));
+            setText('sav-net-sub', t('savNetSub'));
+            setText('chart1-title', t('chart1Title'));
+            setText('chart1-subtitle', t('chart1Subtitle'));
+            setText('legend-hist-orig', t('legendHistOrig'));
+            setText('legend-hist-mod', t('legendHistMod'));
+            setText('legend-cum-orig', t('legendCumOrig'));
+            setText('legend-cum-mod', t('legendCumMod'));
+
+            if (rules.length === 0) setText('rules-empty', t('rulesEmpty'));
+            document.getElementById('rule-cnt').textContent = t('ruleCount')(rules.length);
+
+            if (chart$ || chartCum$) updateChartLocale();
+        }
+
+        function setLanguage(lang) {
+            if (!TRANSLATIONS[lang]) return;
+            currentLanguage = lang;
+            localStorage.setItem(STORAGE_LANG_KEY, lang);
+            applyTranslations();
+            renderRules();
+            update();
+            queueChartRefresh();
+        }
 
         // ──────────────────────────────────────────────────────
         // State
@@ -667,6 +1006,8 @@
         let chart$ = null;
         let chartCum$ = null;
         let rid = 0;
+
+        applyTranslations();
 
         // ──────────────────────────────────────────────────────
         // Load CSV
@@ -688,8 +1029,7 @@
                 queueChartRefresh();
             },
             error() {
-                document.getElementById('loading').innerHTML =
-                    '<p style="color:var(--red);text-align:center">Erreur : impossible de charger<br><code>pensions_2025_light.csv</code><br><small>Assurez-vous de servir via HTTP (pas file://)</small></p>';
+                document.getElementById('loading').innerHTML = getLoadErrorHtml();
             }
         });
 
@@ -784,10 +1124,10 @@
             const a = Math.abs(v);
             if (a >= 1e9) return (v / 1e9).toFixed(2).replace('.', ',') + ' Md€';
             if (a >= 1e6) return (v / 1e6).toFixed(1).replace('.', ',') + ' M€';
-            return Math.round(v).toLocaleString('fr-BE') + ' €';
+            return Math.round(v).toLocaleString(getNumberLocale()) + ' €';
         }
         function fmtN(n) {
-            return Math.round(n).toLocaleString('fr-BE');
+            return Math.round(n).toLocaleString(getNumberLocale());
         }
 
         // ──────────────────────────────────────────────────────
@@ -815,6 +1155,22 @@
         // ──────────────────────────────────────────────────────
         // Chart (stepped area, two overlapping fills)
         // ──────────────────────────────────────────────────────
+        function updateChartLocale() {
+            if (chart$) {
+                chart$.data.datasets[0].label = t('chartHistDatasetOrig');
+                chart$.data.datasets[1].label = t('chartHistDatasetMod');
+                chart$.options.scales.x.title.text = t('axisPension');
+                chart$.options.scales.y.title.text = t('axisCount');
+            }
+
+            if (chartCum$) {
+                chartCum$.data.datasets[0].label = t('chartCumDatasetOrig');
+                chartCum$.data.datasets[1].label = t('chartCumDatasetMod');
+                chartCum$.options.scales.x.title.text = t('axisPension');
+                chartCum$.options.scales.y.title.text = t('axisBudgetCum');
+            }
+        }
+
         function initChart() {
             const labels = Array.from({ length: NB }, (_, i) => i * BIN);
             const ctx = document.getElementById('chart').getContext('2d');
@@ -824,7 +1180,7 @@
                     labels,
                     datasets: [
                         {
-                            label: 'Original',
+                            label: t('chartHistDatasetOrig'),
                             data: new Array(NB).fill(0),
                             fill: true,
                             backgroundColor: 'rgba(88,166,255,0.18)',
@@ -835,7 +1191,7 @@
                             order: 2,
                         },
                         {
-                            label: 'Modifié',
+                            label: t('chartHistDatasetMod'),
                             data: new Array(NB).fill(0),
                             fill: true,
                             backgroundColor: 'rgba(227,179,65,0.28)',
@@ -864,14 +1220,9 @@
                             callbacks: {
                                 title: items => {
                                     const x = +items[0].label;
-                                    return `${x} € – ${x + BIN} €`;
+                                    return t('tooltipHistRange')(x);
                                 },
-                                label: item => {
-                                    const pct = rawData.length
-                                        ? ((item.parsed.y / rawData.reduce((s, r) => s + r.n, 0)) * 100).toFixed(2)
-                                        : '0.00';
-                                    return ` ${item.dataset.label} : ${fmtN(item.parsed.y)} pensionnés`;
-                                }
+                                label: item => t('tooltipHistLabel')(item.dataset.label, item.parsed.y)
                             }
                         }
                     },
@@ -886,7 +1237,7 @@
                             },
                             title: {
                                 display: true,
-                                text: 'Pension mensuelle (€/mois)',
+                                text: t('axisPension'),
                                 color: '#8b949e',
                                 font: { size: 11 }
                             }
@@ -900,7 +1251,7 @@
                             },
                             title: {
                                 display: true,
-                                text: 'Nombre de pensionnés',
+                                text: t('axisCount'),
                                 color: '#8b949e',
                                 font: { size: 11 }
                             }
@@ -916,7 +1267,7 @@
                     labels,
                     datasets: [
                         {
-                            label: 'CDF original',
+                            label: t('chartCumDatasetOrig'),
                             data: new Array(NB).fill(0),
                             fill: true,
                             backgroundColor: 'rgba(88,166,255,0.14)',
@@ -927,7 +1278,7 @@
                             order: 2,
                         },
                         {
-                            label: 'CDF modifie',
+                            label: t('chartCumDatasetMod'),
                             data: new Array(NB).fill(0),
                             fill: true,
                             backgroundColor: 'rgba(227,179,65,0.22)',
@@ -956,9 +1307,9 @@
                             callbacks: {
                                 title: items => {
                                     const x = +items[0].label;
-                                    return `<= ${x + BIN} €`;
+                                    return t('tooltipCumRange')(x);
                                 },
-                                label: item => ` ${item.dataset.label} : ${fmt(item.parsed.y)}`
+                                label: item => t('tooltipCumLabel')(item.dataset.label, item.parsed.y)
                             }
                         }
                     },
@@ -973,7 +1324,7 @@
                             },
                             title: {
                                 display: true,
-                                text: 'Pension mensuelle (€/mois)',
+                                text: t('axisPension'),
                                 color: '#8b949e',
                                 font: { size: 11 }
                             }
@@ -987,7 +1338,7 @@
                             },
                             title: {
                                 display: true,
-                                text: 'Budget cumule (EUR/an)',
+                                text: t('axisBudgetCum'),
                                 color: '#8b949e',
                                 font: { size: 11 }
                             }
@@ -999,6 +1350,7 @@
 
         function updateChart() {
             if (!chart$ || !chartCum$) return;
+            updateChartLocale();
             const { orig, modif } = histograms();
             const { orig: origBudget, modif: modifBudget } = budgetBins();
             const origCum = cumulativeBudgetEuros(origBudget);
@@ -1079,25 +1431,16 @@
         // ──────────────────────────────────────────────────────
         // Rules — render
         // ──────────────────────────────────────────────────────
-        const BADGES = {
-            fixe: ['rbadge-fixe', 'Fixe'],
-            prop: ['rbadge-prop', 'Proportionnel'],
-            cap: ['rbadge-cap', 'Plafond'],
-        };
-        const V1_LABEL = {
-            prop: ['Réduction (%)', 0.5, 50],
-            fixe: ['Montant fixe (€)', 50, 8000],
-            cap: ['Pension max (€)', 50, 8200],
-        };
-
         function renderRules() {
             const el = document.getElementById('rules-list');
             const cnt = document.getElementById('rule-cnt');
             const n = rules.length;
-            cnt.textContent = n === 0 ? '0 règle' : `${n} règle${n > 1 ? 's' : ''}`;
+            const BADGES = getBadges();
+            const V1_LABEL = getV1Labels();
+            cnt.textContent = t('ruleCount')(n);
 
             if (n === 0) {
-                el.innerHTML = '<div class="empty-msg">Aucune règle — ajoutez-en une ci-dessous</div>';
+                el.innerHTML = `<div class="empty-msg" id="rules-empty">${t('rulesEmpty')}</div>`;
                 return;
             }
 
@@ -1111,14 +1454,14 @@
       <div class="rule-top">
         <div class="rule-num">${i + 1}</div>
         <span class="rbadge ${bc}">${bl}</span>
-        <button class="btn-del" onclick="removeRule(${r.id})" title="Supprimer la règle">✕</button>
+                <button class="btn-del" onclick="removeRule(${r.id})" title="${t('ruleDeleteTitle')}">✕</button>
       </div>
       <div class="field" style="margin-bottom:8px">
-        <label>Type de règle</label>
+                <label>${t('ruleTypeLabel')}</label>
         <select id="rt-${r.id}" onchange="changeType(${r.id})">
-          <option value="prop" ${r.type === 'prop' ? 'selected' : ''}>Diminution proportionnelle (%)</option>
-          <option value="fixe" ${r.type === 'fixe' ? 'selected' : ''}>Diminution fixe (€)</option>
-          <option value="cap"  ${r.type === 'cap' ? 'selected' : ''}>Plafonnement (€ max)</option>
+                    <option value="prop" ${r.type === 'prop' ? 'selected' : ''}>${t('ruleTypeProp')}</option>
+                    <option value="fixe" ${r.type === 'fixe' ? 'selected' : ''}>${t('ruleTypeFixe')}</option>
+                    <option value="cap"  ${r.type === 'cap' ? 'selected' : ''}>${t('ruleTypeCap')}</option>
         </select>
       </div>
       <div class="rule-fields">
@@ -1131,7 +1474,7 @@
         </div>
         ${hasSeuil ? `
         <div class="field">
-          <label>Seuil min. (€/mois)</label>
+                    <label>${t('ruleThresholdLabel')}</label>
           <input type="number" id="rv2-${r.id}"
             min="0" step="50"
             value="${r.v2 ?? 0}"
