@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Simulateur — Pensions belges 2025</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg: #0d1117;
+            --surface: #161b22;
+            --surface2: #21262d;
+            --border: #30363d;
+            --blue: #58a6ff;
+            --blue-a: rgba(88, 166, 255, 0.18);
+            --amber: #e3b341;
+            --amber-a: rgba(227, 179, 65, 0.18);
+            --green: #3fb950;
+            --purple: #a371f7;
+            --red: #f85149;
+            --text: #c9d1d9;
+            --dim: #8b949e;
+            --bright: #f0f6fc;
+            --r: 10px;
+            --rsm: 6px;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        /* ── Loading ──────────────────────────────── */
+        #loading {
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            z-index: 999;
+        }
+
+        .spin {
+            width: 36px;
+            height: 36px;
+            border: 3px solid var(--border);
+            border-top-color: var(--blue);
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        #loading p {
+            color: var(--dim);
+            font-size: .88rem;
+        }
+
+        /* ── Header ──────────────────────────────── */
+        .hdr {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 18px 32px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .hdr-flag {
+            font-size: 2rem;
+            line-height: 1;
+        }
+
+        .hdr h1 {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--bright);
+        }
+
+        .hdr p {
+            font-size: .82rem;
+            color: var(--dim);
+            margin-top: 2px;
+        }
+
+        /* ── Stats bar ───────────────────────────── */
+        .statsbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+        }
+
+        .si {
+            padding: 14px 24px;
+            border-right: 1px solid var(--border);
+        }
+
+        .si:last-child {
+            border-right: none;
+        }
+
+        .si-lbl {
+            font-size: .7rem;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: var(--dim);
+            margin-bottom: 4px;
+        }
+
+        .si-val {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--bright);
+            line-height: 1.15;
+        }
+
+        .si-sub {
+            font-size: .75rem;
+            color: var(--dim);
+            margin-top: 2px;
+        }
+
+        .si.c-blue .si-val {
+            color: var(--blue);
+        }
+
+        .si.c-amber .si-val {
+            color: var(--amber);
+        }
+
+        .si.c-green .si-val {
+            color: var(--green);
+        }
+
+        /* ── Main layout ─────────────────────────── */
+        .main {
+            display: grid;
+            grid-template-columns: 390px 1fr;
+            min-height: calc(100vh - 72px - 80px);
+        }
+
+        /* ── Sidebar ─────────────────────────────── */
+        .sidebar {
+            border-right: 1px solid var(--border);
+            overflow-y: auto;
+            max-height: calc(100vh - 72px - 80px);
+            position: sticky;
+            top: 0;
+        }
+
+        .sec {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sec-title {
+            font-size: .7rem;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: var(--dim);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .sec-title span.badge-count {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            padding: 1px 9px;
+            font-size: .7rem;
+            letter-spacing: 0;
+            text-transform: none;
+            color: var(--text);
+        }
+
+        /* Rules */
+        .rules-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .empty-msg {
+            text-align: center;
+            color: var(--dim);
+            font-size: .82rem;
+            font-style: italic;
+            padding: 10px 0;
+        }
+
+        .rule-card {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: var(--rsm);
+            padding: 11px 12px;
+        }
+
+        .rule-top {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .rule-num {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--blue-a);
+            color: var(--blue);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: .7rem;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .rbadge {
+            font-size: .68rem;
+            font-weight: 700;
+            padding: 1px 7px;
+            border-radius: 100px;
+        }
+
+        .rbadge-fixe {
+            background: var(--blue-a);
+            color: var(--blue);
+        }
+
+        .rbadge-prop {
+            background: var(--amber-a);
+            color: var(--amber);
+        }
+
+        .rbadge-cap {
+            background: rgba(248, 81, 73, .15);
+            color: var(--red);
+        }
+
+        .btn-del {
+            margin-left: auto;
+            background: none;
+            border: none;
+            color: var(--dim);
+            cursor: pointer;
+            font-size: .82rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            line-height: 1;
+            transition: background .12s, color .12s;
+        }
+
+        .btn-del:hover {
+            background: rgba(248, 81, 73, .15);
+            color: var(--red);
+        }
+
+        .rule-fields {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 7px;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .field>.field-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 7px;
+        }
+
+        .field label {
+            font-size: .68rem;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--dim);
+        }
+
+        select,
+        input[type="number"] {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: var(--rsm);
+            color: var(--bright);
+            padding: 6px 8px;
+            font-size: .83rem;
+            font-family: inherit;
+            outline: none;
+            transition: border-color .14s;
+            -moz-appearance: textfield;
+        }
+
+        input[type="number"]::-webkit-inner-spin-button {
+            opacity: .4;
+        }
+
+        select:focus,
+        input[type="number"]:focus {
+            border-color: var(--blue);
+        }
+
+        .btn-add {
+            width: 100%;
+            background: transparent;
+            border: 1px dashed var(--border);
+            border-radius: var(--rsm);
+            color: var(--dim);
+            padding: 8px;
+            cursor: pointer;
+            font-size: .83rem;
+            font-family: inherit;
+            transition: all .14s;
+        }
+
+        .btn-add:hover {
+            border-color: var(--blue);
+            color: var(--blue);
+            background: var(--blue-a);
+        }
+
+        /* Slider */
+        .slrow {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .slrow span {
+            font-size: .88rem;
+        }
+
+        .sltag {
+            background: rgba(163, 113, 247, .15);
+            color: var(--purple);
+            border-radius: 100px;
+            padding: 2px 10px;
+            font-weight: 700;
+            font-size: .83rem;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--purple);
+            cursor: pointer;
+        }
+
+        .slhint {
+            font-size: .74rem;
+            color: var(--dim);
+            margin-top: 5px;
+        }
+
+        /* Savings */
+        .sav-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 2px;
+        }
+
+        .sav-card {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: var(--rsm);
+            padding: 12px;
+        }
+
+        .sav-card.full {
+            grid-column: span 2;
+        }
+
+        .sav-lbl {
+            font-size: .68rem;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--dim);
+            margin-bottom: 4px;
+        }
+
+        .sav-val {
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        .sav-sub {
+            font-size: .74rem;
+            color: var(--dim);
+            margin-top: 2px;
+        }
+
+        .c-green {
+            color: var(--green);
+        }
+
+        .c-red {
+            color: var(--red);
+        }
+
+        .c-purple {
+            color: var(--purple);
+        }
+
+        .c-dim {
+            color: var(--dim);
+        }
+
+        /* ── Chart area ──────────────────────────── */
+        .chart-area {
+            padding: 24px 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .chart-hdr h2 {
+            font-size: .95rem;
+            font-weight: 600;
+            color: var(--bright);
+        }
+
+        .chart-hdr p {
+            font-size: .78rem;
+            color: var(--dim);
+            margin-top: 3px;
+        }
+
+        .chart-box {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+            padding: 20px;
+        }
+
+        .chart-wrap {
+            position: relative;
+            height: 400px;
+        }
+
+        /* legend */
+        .legend {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: .82rem;
+            color: var(--dim);
+        }
+
+        .legend-line {
+            width: 28px;
+            height: 3px;
+            border-radius: 2px;
+        }
+
+        @media (max-width: 1050px) {
+            .main {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                max-height: none;
+                position: static;
+            }
+
+            .statsbar {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .si:nth-child(2) {
+                border-right: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Loading overlay -->
+    <div id="loading">
+        <div class="spin"></div>
+        <p>Chargement des données…</p>
+    </div>
+
+    <!-- Header -->
+    <header class="hdr">
+        <div class="hdr-flag">🇧🇪</div>
+        <div>
+            <h1>Simulateur de réforme des pensions belges — 2025</h1>
+            <p>Explorez l'impact budgétaire de modifications sur les 2,6 millions de pensionnés</p>
+        </div>
+    </header>
+
+    <!-- Stats bar -->
+    <div class="statsbar">
+        <div class="si">
+            <div class="si-lbl">Pensionnés</div>
+            <div class="si-val" id="st-cnt">—</div>
+            <div class="si-sub">données 2025</div>
+        </div>
+        <div class="si c-blue">
+            <div class="si-lbl">Budget original</div>
+            <div class="si-val" id="st-orig">—</div>
+            <div class="si-sub">annuel</div>
+        </div>
+        <div class="si c-amber">
+            <div class="si-lbl">Budget modifié</div>
+            <div class="si-val" id="st-mod">—</div>
+            <div class="si-sub">annuel</div>
+        </div>
+        <div class="si c-green">
+            <div class="si-lbl">Économie brute</div>
+            <div class="si-val" id="st-sav">—</div>
+            <div class="si-sub">annuelle</div>
+        </div>
+    </div>
+
+    <!-- Main -->
+    <div class="main">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+
+            <!-- Rules section -->
+            <div class="sec">
+                <div class="sec-title">
+                    <span>Règles de modification</span>
+                    <span class="badge-count" id="rule-cnt">0 règle</span>
+                </div>
+                <div class="rules-list" id="rules-list">
+                    <div class="empty-msg">Aucune règle — ajoutez-en une ci-dessous</div>
+                </div>
+                <button class="btn-add" onclick="addRule()">＋ Ajouter une règle</button>
+            </div>
+
+            <!-- Tax slider -->
+            <div class="sec">
+                <div class="sec-title">Retours indirects vers l'État</div>
+                <div class="slrow">
+                    <span>Part des retours indirects</span>
+                    <span class="sltag" id="tax-disp">30 %</span>
+                </div>
+                <input type="range" id="tax-slider" min="0" max="50" step="1" value="30"
+                    oninput="setTax(+this.value)" />
+                <p class="slhint">
+                    Sur chaque euro de pension verse, une partie revient indirectement a l'Etat
+                    (IPP, cotisations sociales, TVA sur la consommation, etc.). Une baisse des
+                    pensions reduit aussi ces retours.
+                </p>
+            </div>
+
+            <!-- Savings breakdown -->
+            <div class="sec">
+                <div class="sec-title">Bilan budgétaire annuel</div>
+                <div class="sav-grid">
+                    <div class="sav-card">
+                        <div class="sav-lbl">Économie brute</div>
+                        <div class="sav-val c-green" id="sav-gross">—</div>
+                        <div class="sav-sub">Dépenses réduites</div>
+                    </div>
+                    <div class="sav-card">
+                        <div class="sav-lbl">Perte de retours indirects</div>
+                        <div class="sav-val c-red" id="sav-tax">—</div>
+                        <div class="sav-sub">IPP/cotisations/TVA non percus</div>
+                    </div>
+                    <div class="sav-card full">
+                        <div class="sav-lbl">Économie nette</div>
+                        <div class="sav-val c-purple" id="sav-net">—</div>
+                        <div class="sav-sub">Brute − perte fiscale</div>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- Chart -->
+        <section class="chart-area">
+            <div class="chart-hdr">
+                <h2>Distribution des pensions mensuelles (€/mois)</h2>
+                <p>Nombre de pensionnés par tranche de 100 € · Les règles sont appliquées séquentiellement</p>
+            </div>
+            <div class="chart-box">
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-line" style="background:rgba(88,166,255,.9)"></div>
+                        <span>Distribution originale</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background:rgba(227,179,65,.9)"></div>
+                        <span>Distribution modifiée</span>
+                    </div>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="chart"></canvas>
+                </div>
+            </div>
+            <div class="chart-box">
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-line" style="background:rgba(88,166,255,.9)"></div>
+                        <span>CDF budget original</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background:rgba(227,179,65,.9)"></div>
+                        <span>CDF budget modifié</span>
+                    </div>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="chart-cum"></canvas>
+                </div>
+            </div>
+        </section>
+
+    </div><!-- /main -->
+
+    <script>
+        // ──────────────────────────────────────────────────────
+        // Constants
+        // ──────────────────────────────────────────────────────
+        const BIN = 100;
+        const MAXP = 8600;
+        const NB = MAXP / BIN;  // 86 bins
+
+        // ──────────────────────────────────────────────────────
+        // State
+        // ──────────────────────────────────────────────────────
+        let rawData = [];  // [{n, m}]
+        let rules = [];  // [{id, type, v1, v2}]
+        let tax = 0.30;
+        let chart$ = null;
+        let chartCum$ = null;
+        let rid = 0;
+
+        // ──────────────────────────────────────────────────────
+        // Load CSV
+        // ──────────────────────────────────────────────────────
+        Papa.parse('pensions_2025_light.csv', {
+            download: true,
+            header: true,
+            dynamicTyping: true,
+            complete(res) {
+                rawData = res.data
+                    .map(r => ({ n: Number(r.Nombre), m: Number(r['Montant moyen']) }))
+                    .filter(r => Number.isFinite(r.n) && Number.isFinite(r.m) && r.n > 0 && r.m >= 0);
+                document.getElementById('loading').style.display = 'none';
+                renderRules();
+                initChart();
+                update();
+
+                // Ensure a stable first render even if layout settles late.
+                queueChartRefresh();
+            },
+            error() {
+                document.getElementById('loading').innerHTML =
+                    '<p style="color:var(--red);text-align:center">Erreur : impossible de charger<br><code>pensions_2025_light.csv</code><br><small>Assurez-vous de servir via HTTP (pas file://)</small></p>';
+            }
+        });
+
+        // ──────────────────────────────────────────────────────
+        // Apply rules (sequential)
+        // ──────────────────────────────────────────────────────
+        function applyRules(m) {
+            let v = m;
+            for (const r of rules) {
+                if (r.type === 'fixe') {
+                    // Fixed decrease above seuil: never falls below seuil
+                    if (v > r.v2) v = Math.max(r.v2, v - r.v1);
+                } else if (r.type === 'prop') {
+                    // Proportional decrease on the portion above seuil
+                    if (v > r.v2) v = r.v2 + (v - r.v2) * (1 - r.v1 / 100);
+                } else if (r.type === 'cap') {
+                    // Hard cap
+                    if (v > r.v1) v = r.v1;
+                }
+            }
+            return Math.max(0, v);
+        }
+
+        // ──────────────────────────────────────────────────────
+        // Compute histograms
+        // ──────────────────────────────────────────────────────
+        function histograms() {
+            const orig = new Float64Array(NB);
+            const modif = new Float64Array(NB);
+            for (const { n, m } of rawData) {
+                orig[Math.min(Math.floor(m / BIN), NB - 1)] += n;
+                modif[Math.min(Math.floor(applyRules(m) / BIN), NB - 1)] += n;
+            }
+            return { orig, modif };
+        }
+
+        function cumulativeBins(bins) {
+            const out = new Float64Array(bins.length);
+            let running = 0;
+            for (let i = 0; i < bins.length; i += 1) {
+                running += bins[i];
+                out[i] = running;
+            }
+            return out;
+        }
+
+        function budgetBins() {
+            const orig = new Float64Array(NB);
+            const modif = new Float64Array(NB);
+            for (const { n, m } of rawData) {
+                const mMod = applyRules(m);
+                const iOrig = Math.min(Math.floor(m / BIN), NB - 1);
+                const iMod = Math.min(Math.floor(mMod / BIN), NB - 1);
+                // Convert monthly pension flow to annual budget for chart consistency.
+                orig[iOrig] += n * m * 12;
+                modif[iMod] += n * mMod * 12;
+            }
+            return { orig, modif };
+        }
+
+        function weightedCdfPercent(bins) {
+            const cum = cumulativeBins(bins);
+            const total = cum[cum.length - 1] || 0;
+            if (total <= 0) return new Float64Array(bins.length);
+            const out = new Float64Array(bins.length);
+            for (let i = 0; i < bins.length; i += 1) {
+                out[i] = (cum[i] / total) * 100;
+            }
+            return out;
+        }
+
+        function cumulativeBudgetEuros(bins) {
+            return cumulativeBins(bins);
+        }
+
+        // ──────────────────────────────────────────────────────
+        // Compute budgets (annual = monthly × 12)
+        // ──────────────────────────────────────────────────────
+        function budgets() {
+            let o = 0, mod = 0;
+            for (const { n, m } of rawData) {
+                o += n * m;
+                mod += n * applyRules(m);
+            }
+            return { orig: o * 12, mod: mod * 12 };
+        }
+
+        // ──────────────────────────────────────────────────────
+        // Formatters
+        // ──────────────────────────────────────────────────────
+        function fmt(v) {
+            const a = Math.abs(v);
+            if (a >= 1e9) return (v / 1e9).toFixed(2).replace('.', ',') + ' Md€';
+            if (a >= 1e6) return (v / 1e6).toFixed(1).replace('.', ',') + ' M€';
+            return Math.round(v).toLocaleString('fr-BE') + ' €';
+        }
+        function fmtN(n) {
+            return Math.round(n).toLocaleString('fr-BE');
+        }
+
+        // ──────────────────────────────────────────────────────
+        // Update stats + chart
+        // ──────────────────────────────────────────────────────
+        function update() {
+            const { orig, mod } = budgets();
+            const gross = orig - mod;
+            const taxLoss = gross * tax;
+            const net = gross - taxLoss;
+            const cnt = rawData.reduce((s, r) => s + r.n, 0);
+
+            document.getElementById('st-cnt').textContent = fmtN(cnt);
+            document.getElementById('st-orig').textContent = fmt(orig);
+            document.getElementById('st-mod').textContent = fmt(mod);
+            document.getElementById('st-sav').textContent = fmt(gross);
+
+            document.getElementById('sav-gross').textContent = gross >= 0 ? fmt(gross) : '−' + fmt(-gross);
+            document.getElementById('sav-tax').textContent = taxLoss > 0 ? '−' + fmt(taxLoss) : fmt(0);
+            document.getElementById('sav-net').textContent = net >= 0 ? fmt(net) : '−' + fmt(-net);
+
+            updateChart();
+        }
+
+        // ──────────────────────────────────────────────────────
+        // Chart (stepped area, two overlapping fills)
+        // ──────────────────────────────────────────────────────
+        function initChart() {
+            const labels = Array.from({ length: NB }, (_, i) => i * BIN);
+            const ctx = document.getElementById('chart').getContext('2d');
+            chart$ = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'Original',
+                            data: new Array(NB).fill(0),
+                            fill: true,
+                            backgroundColor: 'rgba(88,166,255,0.18)',
+                            borderColor: 'rgba(88,166,255,0.90)',
+                            borderWidth: 1.5,
+                            pointRadius: 0,
+                            stepped: true,
+                            order: 2,
+                        },
+                        {
+                            label: 'Modifié',
+                            data: new Array(NB).fill(0),
+                            fill: true,
+                            backgroundColor: 'rgba(227,179,65,0.28)',
+                            borderColor: 'rgba(227,179,65,0.92)',
+                            borderWidth: 1.5,
+                            pointRadius: 0,
+                            stepped: true,
+                            order: 1,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 180 },
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1c2128',
+                            borderColor: '#30363d',
+                            borderWidth: 1,
+                            titleColor: '#f0f6fc',
+                            bodyColor: '#c9d1d9',
+                            padding: 10,
+                            callbacks: {
+                                title: items => {
+                                    const x = +items[0].label;
+                                    return `${x} € – ${x + BIN} €`;
+                                },
+                                label: item => {
+                                    const pct = rawData.length
+                                        ? ((item.parsed.y / rawData.reduce((s, r) => s + r.n, 0)) * 100).toFixed(2)
+                                        : '0.00';
+                                    return ` ${item.dataset.label} : ${fmtN(item.parsed.y)} pensionnés`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255,255,255,0.04)', drawTicks: false },
+                            border: { color: 'rgba(255,255,255,0.08)' },
+                            ticks: {
+                                color: '#8b949e',
+                                maxRotation: 0,
+                                callback: (val, idx) => idx * BIN % 1000 === 0 ? idx * BIN + ' €' : null
+                            },
+                            title: {
+                                display: true,
+                                text: 'Pension mensuelle (€/mois)',
+                                color: '#8b949e',
+                                font: { size: 11 }
+                            }
+                        },
+                        y: {
+                            grid: { color: 'rgba(255,255,255,0.04)', drawTicks: false },
+                            border: { color: 'rgba(255,255,255,0.08)' },
+                            ticks: {
+                                color: '#8b949e',
+                                callback: v => fmtN(v)
+                            },
+                            title: {
+                                display: true,
+                                text: 'Nombre de pensionnés',
+                                color: '#8b949e',
+                                font: { size: 11 }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const ctxCum = document.getElementById('chart-cum').getContext('2d');
+            chartCum$ = new Chart(ctxCum, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'CDF original',
+                            data: new Array(NB).fill(0),
+                            fill: true,
+                            backgroundColor: 'rgba(88,166,255,0.14)',
+                            borderColor: 'rgba(88,166,255,0.95)',
+                            borderWidth: 1.5,
+                            pointRadius: 0,
+                            stepped: true,
+                            order: 2,
+                        },
+                        {
+                            label: 'CDF modifie',
+                            data: new Array(NB).fill(0),
+                            fill: true,
+                            backgroundColor: 'rgba(227,179,65,0.22)',
+                            borderColor: 'rgba(227,179,65,0.95)',
+                            borderWidth: 1.5,
+                            pointRadius: 0,
+                            stepped: true,
+                            order: 1,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 180 },
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1c2128',
+                            borderColor: '#30363d',
+                            borderWidth: 1,
+                            titleColor: '#f0f6fc',
+                            bodyColor: '#c9d1d9',
+                            padding: 10,
+                            callbacks: {
+                                title: items => {
+                                    const x = +items[0].label;
+                                    return `<= ${x + BIN} €`;
+                                },
+                                label: item => ` ${item.dataset.label} : ${fmt(item.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255,255,255,0.04)', drawTicks: false },
+                            border: { color: 'rgba(255,255,255,0.08)' },
+                            ticks: {
+                                color: '#8b949e',
+                                maxRotation: 0,
+                                callback: (val, idx) => idx * BIN % 1000 === 0 ? idx * BIN + ' €' : null
+                            },
+                            title: {
+                                display: true,
+                                text: 'Pension mensuelle (€/mois)',
+                                color: '#8b949e',
+                                font: { size: 11 }
+                            }
+                        },
+                        y: {
+                            grid: { color: 'rgba(255,255,255,0.04)', drawTicks: false },
+                            border: { color: 'rgba(255,255,255,0.08)' },
+                            ticks: {
+                                color: '#8b949e',
+                                callback: v => fmt(v)
+                            },
+                            title: {
+                                display: true,
+                                text: 'Budget cumule (EUR/an)',
+                                color: '#8b949e',
+                                font: { size: 11 }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChart() {
+            if (!chart$ || !chartCum$) return;
+            const { orig, modif } = histograms();
+            const { orig: origBudget, modif: modifBudget } = budgetBins();
+            const origCum = cumulativeBudgetEuros(origBudget);
+            const modifCum = cumulativeBudgetEuros(modifBudget);
+
+            chart$.data.datasets[0].data = Array.from(orig);
+            chart$.data.datasets[1].data = Array.from(modif);
+            chart$.resize();
+            chart$.update();
+
+            chartCum$.data.datasets[0].data = Array.from(origCum);
+            chartCum$.data.datasets[1].data = Array.from(modifCum);
+            chartCum$.resize();
+            chartCum$.update();
+        }
+
+        function queueChartRefresh() {
+            requestAnimationFrame(() => {
+                updateChart();
+                setTimeout(updateChart, 60);
+                setTimeout(updateChart, 220);
+            });
+        }
+
+        window.addEventListener('load', () => {
+            if (!chart$ && !chartCum$) return;
+            queueChartRefresh();
+        });
+
+        window.addEventListener('resize', () => {
+            if (!chart$ && !chartCum$) return;
+            updateChart();
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if ((!chart$ && !chartCum$) || document.hidden) return;
+            queueChartRefresh();
+        });
+
+        // ──────────────────────────────────────────────────────
+        // Rules — add / remove / change
+        // ──────────────────────────────────────────────────────
+        function addRule() {
+            rules.push({ id: ++rid, type: 'prop', v1: 10, v2: 2000 });
+            renderRules();
+            update();
+        }
+
+        function removeRule(id) {
+            rules = rules.filter(r => r.id !== id);
+            renderRules();
+            update();
+        }
+
+        function changeType(id) {
+            const r = rules.find(r => r.id === id);
+            if (!r) return;
+            const t = document.getElementById('rt-' + id).value;
+            r.type = t;
+            // Reset to sensible defaults when switching type
+            if (t === 'prop') { r.v1 = 10; r.v2 = 2000; }
+            if (t === 'fixe') { r.v1 = 100; r.v2 = 2000; }
+            if (t === 'cap') { r.v1 = 3000; r.v2 = null; }
+            renderRules();
+            update();
+        }
+
+        function changeVal(id) {
+            const r = rules.find(r => r.id === id);
+            if (!r) return;
+            const v1e = document.getElementById('rv1-' + id);
+            const v2e = document.getElementById('rv2-' + id);
+            r.v1 = v1e ? +v1e.value || 0 : r.v1;
+            r.v2 = v2e ? +v2e.value || 0 : r.v2;
+            update();
+        }
+
+        // ──────────────────────────────────────────────────────
+        // Rules — render
+        // ──────────────────────────────────────────────────────
+        const BADGES = {
+            fixe: ['rbadge-fixe', 'Fixe'],
+            prop: ['rbadge-prop', 'Proportionnel'],
+            cap: ['rbadge-cap', 'Plafond'],
+        };
+        const V1_LABEL = {
+            prop: ['Réduction (%)', 0.5, 50],
+            fixe: ['Montant fixe (€)', 50, 8000],
+            cap: ['Pension max (€)', 50, 8200],
+        };
+
+        function renderRules() {
+            const el = document.getElementById('rules-list');
+            const cnt = document.getElementById('rule-cnt');
+            const n = rules.length;
+            cnt.textContent = n === 0 ? '0 règle' : `${n} règle${n > 1 ? 's' : ''}`;
+
+            if (n === 0) {
+                el.innerHTML = '<div class="empty-msg">Aucune règle — ajoutez-en une ci-dessous</div>';
+                return;
+            }
+
+            el.innerHTML = rules.map((r, i) => {
+                const [bc, bl] = BADGES[r.type];
+                const [v1l, v1step] = V1_LABEL[r.type];
+                const hasSeuil = r.type !== 'cap';
+
+                return `
+    <div class="rule-card">
+      <div class="rule-top">
+        <div class="rule-num">${i + 1}</div>
+        <span class="rbadge ${bc}">${bl}</span>
+        <button class="btn-del" onclick="removeRule(${r.id})" title="Supprimer la règle">✕</button>
+      </div>
+      <div class="field" style="margin-bottom:8px">
+        <label>Type de règle</label>
+        <select id="rt-${r.id}" onchange="changeType(${r.id})">
+          <option value="prop" ${r.type === 'prop' ? 'selected' : ''}>Diminution proportionnelle (%)</option>
+          <option value="fixe" ${r.type === 'fixe' ? 'selected' : ''}>Diminution fixe (€)</option>
+          <option value="cap"  ${r.type === 'cap' ? 'selected' : ''}>Plafonnement (€ max)</option>
+        </select>
+      </div>
+      <div class="rule-fields">
+        <div class="field">
+          <label>${v1l}</label>
+          <input type="number" id="rv1-${r.id}"
+            min="0" step="${v1step}"
+            value="${r.v1}"
+            oninput="changeVal(${r.id})" />
+        </div>
+        ${hasSeuil ? `
+        <div class="field">
+          <label>Seuil min. (€/mois)</label>
+          <input type="number" id="rv2-${r.id}"
+            min="0" step="50"
+            value="${r.v2 ?? 0}"
+            oninput="changeVal(${r.id})" />
+        </div>` : '<div></div>'}
+      </div>
+    </div>`;
+            }).join('');
+        }
+
+        // ──────────────────────────────────────────────────────
+        // Tax slider
+        // ──────────────────────────────────────────────────────
+        function setTax(val) {
+            tax = val / 100;
+            document.getElementById('tax-disp').textContent = val + ' %';
+            update();
+        }
+    </script>
+</body>
+
+</html>
