@@ -763,13 +763,23 @@
                 ruleTypeProp: 'Diminution proportionnelle (%)',
                 ruleTypeFixe: 'Diminution fixe (EUR)',
                 ruleTypeCap: 'Plafonnement (EUR max)',
+                ruleTypeMin: 'Minimum fixe (pour tous)',
+                ruleTypeIncProp: 'Augmentation proportionnelle (avec max)',
+                ruleTypeIncFixe: 'Augmentation fixe (avec max)',
                 ruleThresholdLabel: 'Seuil min. (EUR/mois)',
+                ruleMaxLabel: 'Pension max. (EUR/mois)',
                 badgeFixe: 'Fixe',
                 badgeProp: 'Proportionnel',
                 badgeCap: 'Plafond',
+                badgeMin: 'Minimum',
+                badgeIncProp: 'Hausse %',
+                badgeIncFixe: 'Hausse fixe',
                 v1Prop: 'Réduction (%)',
                 v1Fixe: 'Montant fixe (EUR)',
-                v1Cap: 'Pension max (EUR)'
+                v1Cap: 'Pension max (EUR)',
+                v1Min: 'Minimum garanti (EUR)',
+                v1IncProp: 'Augmentation (%)',
+                v1IncFixe: 'Augmentation fixe (EUR)'
             },
             nl: {
                 pageTitle: 'Simulator - Belgische pensioenen 2025',
@@ -823,13 +833,23 @@
                 ruleTypeProp: 'Proportionele vermindering (%)',
                 ruleTypeFixe: 'Vaste vermindering (EUR)',
                 ruleTypeCap: 'Plafond (EUR max)',
+                ruleTypeMin: 'Vast minimum (voor iedereen)',
+                ruleTypeIncProp: 'Proportionele verhoging (met maximum)',
+                ruleTypeIncFixe: 'Vaste verhoging (met maximum)',
                 ruleThresholdLabel: 'Minimumdrempel (EUR/maand)',
+                ruleMaxLabel: 'Max. pensioen (EUR/maand)',
                 badgeFixe: 'Vast',
                 badgeProp: 'Proportioneel',
                 badgeCap: 'Plafond',
+                badgeMin: 'Minimum',
+                badgeIncProp: 'Stijging %',
+                badgeIncFixe: 'Vaste stijging',
                 v1Prop: 'Vermindering (%)',
                 v1Fixe: 'Vast bedrag (EUR)',
-                v1Cap: 'Max. pensioen (EUR)'
+                v1Cap: 'Max. pensioen (EUR)',
+                v1Min: 'Gegarandeerd minimum (EUR)',
+                v1IncProp: 'Verhoging (%)',
+                v1IncFixe: 'Vaste verhoging (EUR)'
             },
             en: {
                 pageTitle: 'Simulator - Belgian pensions 2025',
@@ -883,13 +903,23 @@
                 ruleTypeProp: 'Proportional cut (%)',
                 ruleTypeFixe: 'Fixed cut (EUR)',
                 ruleTypeCap: 'Cap (EUR max)',
+                ruleTypeMin: 'Fixed minimum (for all)',
+                ruleTypeIncProp: 'Proportional increase (with cap)',
+                ruleTypeIncFixe: 'Fixed increase (with cap)',
                 ruleThresholdLabel: 'Minimum threshold (EUR/month)',
+                ruleMaxLabel: 'Maximum pension (EUR/month)',
                 badgeFixe: 'Fixed',
                 badgeProp: 'Proportional',
                 badgeCap: 'Cap',
+                badgeMin: 'Minimum',
+                badgeIncProp: 'Increase %',
+                badgeIncFixe: 'Fixed increase',
                 v1Prop: 'Cut (%)',
                 v1Fixe: 'Fixed amount (EUR)',
-                v1Cap: 'Max pension (EUR)'
+                v1Cap: 'Max pension (EUR)',
+                v1Min: 'Guaranteed minimum (EUR)',
+                v1IncProp: 'Increase (%)',
+                v1IncFixe: 'Fixed increase (EUR)'
             }
         };
 
@@ -934,14 +964,20 @@
                 fixe: ['rbadge-fixe', t('badgeFixe')],
                 prop: ['rbadge-prop', t('badgeProp')],
                 cap: ['rbadge-cap', t('badgeCap')],
+                min: ['rbadge-cap', t('badgeMin')],
+                incProp: ['rbadge-prop', t('badgeIncProp')],
+                incFixe: ['rbadge-fixe', t('badgeIncFixe')],
             };
         }
 
-        function getV1Labels() {
+        function getRuleConfigs() {
             return {
-                prop: [t('v1Prop'), 0.5, 50],
-                fixe: [t('v1Fixe'), 50, 8000],
-                cap: [t('v1Cap'), 50, 8200],
+                prop: { v1Label: t('v1Prop'), v1Step: 0.5, v2Label: t('ruleThresholdLabel'), v2Step: 50, showV2: true, defaultValues: { v1: 10, v2: 2000 } },
+                fixe: { v1Label: t('v1Fixe'), v1Step: 50, v2Label: t('ruleThresholdLabel'), v2Step: 50, showV2: true, defaultValues: { v1: 100, v2: 2000 } },
+                cap: { v1Label: t('v1Cap'), v1Step: 50, showV2: false, defaultValues: { v1: 3000, v2: null } },
+                min: { v1Label: t('v1Min'), v1Step: 50, showV2: false, defaultValues: { v1: 1500, v2: null } },
+                incProp: { v1Label: t('v1IncProp'), v1Step: 0.5, v2Label: t('ruleMaxLabel'), v2Step: 50, showV2: true, defaultValues: { v1: 10, v2: 2500 } },
+                incFixe: { v1Label: t('v1IncFixe'), v1Step: 50, v2Label: t('ruleMaxLabel'), v2Step: 50, showV2: true, defaultValues: { v1: 100, v2: 2500 } },
             };
         }
 
@@ -1048,6 +1084,12 @@
                 } else if (r.type === 'cap') {
                     // Hard cap
                     if (v > r.v1) v = r.v1;
+                } else if (r.type === 'min') {
+                    v = Math.max(v, r.v1);
+                } else if (r.type === 'incProp') {
+                    v = Math.min(r.v2, v * (1 + r.v1 / 100));
+                } else if (r.type === 'incFixe') {
+                    v = Math.min(r.v2, v + r.v1);
                 }
             }
             return Math.max(0, v);
@@ -1394,7 +1436,8 @@
         // Rules — add / remove / change
         // ──────────────────────────────────────────────────────
         function addRule() {
-            rules.push({ id: ++rid, type: 'prop', v1: 10, v2: 2000 });
+            const defaults = getRuleConfigs().cap.defaultValues;
+            rules.push({ id: ++rid, type: 'cap', v1: defaults.v1, v2: defaults.v2 });
             renderRules();
             update();
         }
@@ -1410,10 +1453,9 @@
             if (!r) return;
             const t = document.getElementById('rt-' + id).value;
             r.type = t;
-            // Reset to sensible defaults when switching type
-            if (t === 'prop') { r.v1 = 10; r.v2 = 2000; }
-            if (t === 'fixe') { r.v1 = 100; r.v2 = 2000; }
-            if (t === 'cap') { r.v1 = 3000; r.v2 = null; }
+            const defaults = getRuleConfigs()[t].defaultValues;
+            r.v1 = defaults.v1;
+            r.v2 = defaults.v2;
             renderRules();
             update();
         }
@@ -1421,10 +1463,11 @@
         function changeVal(id) {
             const r = rules.find(r => r.id === id);
             if (!r) return;
+            const config = getRuleConfigs()[r.type];
             const v1e = document.getElementById('rv1-' + id);
             const v2e = document.getElementById('rv2-' + id);
             r.v1 = v1e ? +v1e.value || 0 : r.v1;
-            r.v2 = v2e ? +v2e.value || 0 : r.v2;
+            r.v2 = config.showV2 ? (+v2e.value || 0) : null;
             update();
         }
 
@@ -1436,7 +1479,7 @@
             const cnt = document.getElementById('rule-cnt');
             const n = rules.length;
             const BADGES = getBadges();
-            const V1_LABEL = getV1Labels();
+            const RULE_CONFIGS = getRuleConfigs();
             cnt.textContent = t('ruleCount')(n);
 
             if (n === 0) {
@@ -1446,8 +1489,8 @@
 
             el.innerHTML = rules.map((r, i) => {
                 const [bc, bl] = BADGES[r.type];
-                const [v1l, v1step] = V1_LABEL[r.type];
-                const hasSeuil = r.type !== 'cap';
+                const config = RULE_CONFIGS[r.type];
+                const hasSecondField = config.showV2;
 
                 return `
     <div class="rule-card">
@@ -1462,21 +1505,24 @@
                     <option value="prop" ${r.type === 'prop' ? 'selected' : ''}>${t('ruleTypeProp')}</option>
                     <option value="fixe" ${r.type === 'fixe' ? 'selected' : ''}>${t('ruleTypeFixe')}</option>
                     <option value="cap"  ${r.type === 'cap' ? 'selected' : ''}>${t('ruleTypeCap')}</option>
+                                        <option value="min"  ${r.type === 'min' ? 'selected' : ''}>${t('ruleTypeMin')}</option>
+                                        <option value="incProp"  ${r.type === 'incProp' ? 'selected' : ''}>${t('ruleTypeIncProp')}</option>
+                                        <option value="incFixe"  ${r.type === 'incFixe' ? 'selected' : ''}>${t('ruleTypeIncFixe')}</option>
         </select>
       </div>
       <div class="rule-fields">
         <div class="field">
-          <label>${v1l}</label>
+                    <label>${config.v1Label}</label>
           <input type="number" id="rv1-${r.id}"
-            min="0" step="${v1step}"
+                        min="0" step="${config.v1Step}"
             value="${r.v1}"
             oninput="changeVal(${r.id})" />
         </div>
-        ${hasSeuil ? `
+                ${hasSecondField ? `
         <div class="field">
-                    <label>${t('ruleThresholdLabel')}</label>
+                                        <label>${config.v2Label}</label>
           <input type="number" id="rv2-${r.id}"
-            min="0" step="50"
+                        min="0" step="${config.v2Step}"
             value="${r.v2 ?? 0}"
             oninput="changeVal(${r.id})" />
         </div>` : '<div></div>'}
